@@ -1,0 +1,7 @@
+yt-dlp[default]>=2025.11.12
+python-dotenv>=1.0
+pytest>=8
+numpy>=1.26
+scipy>=1.11
+librosa>=0.10.2
+soundfile>=0.12
