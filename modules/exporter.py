@@ -43,7 +43,7 @@ def timestamp(seconds):
     return f"{hours:02}:{minutes:02}:{ms//1000:02}.{ms%1000:03}"
 
 
-def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0):
+def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress=None):
     if fmt not in ("mp3", "wav", "flac") or bitrate not in BITRATES:
         raise ValueError("Format atau bitrate tidak didukung.")
     if not all(math.isfinite(v) and v >= 0 for v in (fade, padding)):
@@ -67,6 +67,8 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0):
         folder = Path(work)
         lines = []
         for i, track in enumerate(tracks, 1):
+            if progress:
+                progress((i-1, len(tracks)), desc=f"Ekspor lagu {i} dari {len(tracks)}")
             start = max(0, track["start"] - padding)
             end = min(duration, track["end"] + padding)
             length = end - start
@@ -95,6 +97,8 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0):
         (folder / "tracklist.txt").write_text("\n".join(lines)+"\n", encoding="utf8")
         (folder / "metadata.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
         files = sorted(folder.iterdir())
+        if progress:
+            progress(.99, desc="Membuat arsip ZIP")
         with zipfile.ZipFile(folder / "tracks.zip", "w") as archive:
             for file in files:
                 archive.write(file, file.name)

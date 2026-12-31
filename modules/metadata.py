@@ -17,6 +17,7 @@ class Analysis:
     method: str = "none"  # chapters | description | manual | none
     tracks: list[Track] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    source_id: str | None = None
 
     def to_dict(self):
         return asdict(self)

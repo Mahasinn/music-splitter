@@ -3,7 +3,7 @@ import librosa
 import numpy as np
 import soundfile as sf
 from scipy.signal import find_peaks
-import config
+from .score_cache import cached_scores
 from .metadata import Track
 
 STEP = 0.5    # detik per frame ringkasan
@@ -18,10 +18,12 @@ def features(wav):
         for block in f.blocks(blocksize=size * BLOCK, dtype="float32"):
             if len(block) < size:
                 break
-            power = np.abs(librosa.stft(block, n_fft=2048, hop_length=HOP)) ** 2
+            power = np.abs(librosa.stft(block, n_fft=2048, hop_length=HOP))
+            np.square(power, out=power)
             mel = librosa.power_to_db(librosa.feature.melspectrogram(S=power, sr=sr), ref=1.0, top_db=None)
             mfcc = librosa.feature.mfcc(S=mel, n_mfcc=13)[1:]
             chroma = librosa.feature.chroma_stft(S=power, sr=sr, tuning=0.0)
+            del power
             onset = np.r_[0, np.maximum(np.diff(mel, axis=1), 0).mean(axis=0)]
             for i in range(len(block) // size):
                 a = i * size // HOP
@@ -30,6 +32,7 @@ def features(wav):
                 timbre.append(np.r_[mfcc[:, a:b].mean(1) / 20, chroma[:, a:b].mean(1) * 2])
                 level.append(20 * np.log10(rms + 1e-10))
                 flux.append(onset[a:b].mean())
+            del block, mel, mfcc, chroma, onset
     return np.array(timbre), np.array(level), np.array(flux)
 
 def _silence_ends(level):
@@ -48,12 +51,10 @@ def _scores(timbre, flux, win):
         jump[t] = min(abs(flux[t - win:t].mean() - flux[t:t + win].mean()) / scale, 1)
     return change, jump
 
-def find_boundaries(wav, min_track=60, threshold=0.4, window=12):
-    """Mengembalikan [(detik, confidence 0..1)]. Confidence bersifat heuristik."""
+def _boundary_scores(wav, win):
     timbre, level, flux = features(wav)
-    win, gap = int(window / STEP), int(min_track / STEP)
     if len(timbre) <= 2 * win:
-        return []
+        return np.empty(0)
     change, jump = _scores(timbre, flux, win)
     score = 0.85 * change + 0.1 * jump
     for end in _silence_ends(level):
@@ -62,6 +63,15 @@ def find_boundaries(wav, min_track=60, threshold=0.4, window=12):
             near = change[max(end - 6, 0):end + 7].max()
             score[max(end - 12, 0):end + 13] *= 0.8  # batas digeser ke akhir jeda
             score[end] = min(near + 0.25, 1)
+    return score
+
+
+def find_boundaries(wav, min_track=60, threshold=0.4, window=12):
+    """Mengembalikan [(detik, confidence 0..1)]. Confidence bersifat heuristik."""
+    win, gap = int(window / STEP), int(min_track / STEP)
+    if win < 1 or gap < 1:
+        raise ValueError("Durasi minimum dan jendela harus minimal 0,5 detik.")
+    score = cached_scores(wav, win, lambda: _boundary_scores(wav, win))
     peaks, props = find_peaks(score, height=threshold, distance=gap)
     edge = gap // 2
     return [(float(p * STEP), round(float(h), 2))

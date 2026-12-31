@@ -6,3 +6,4 @@ scipy>=1.11
 librosa>=0.10.2
 soundfile>=0.12
 mutagen>=1.47
+gradio>=6.34,<7

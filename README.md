@@ -2,7 +2,22 @@
 
 Aplikasi Python untuk memecah kompilasi musik panjang menjadi lagu-lagu terpisah dan mengenali judulnya. Berjalan lokal, CPU saja. Target: Windows 11, Python 3.11, RAM 8 GB.
 
-> **Phase 5 dari 7.** CLI membuat daftar lagu, mengenali rekaman, memberi saran koreksi waktu dan mengekspor audio per lagu. Antarmuka grafis belum tersedia.
+> **Phase 7 dari 7.** Gunakan Gradio atau CLI untuk menganalisis kompilasi, meninjau daftar lagu dan mengekspor audio.
+
+## Membuka editor Gradio di Windows
+
+Setelah instalasi, jalankan dari folder proyek di PowerShell.
+
+    .\venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\venv\Scripts\python.exe ui.py
+
+Buka alamat lokal yang muncul di terminal, biasanya http://127.0.0.1:7860. Biarkan terminal berjalan. Tekan Ctrl+C untuk menghentikan server. Gradio hanya mendengarkan di localhost dan tidak membuat tautan publik.
+
+1. Masukkan URL YouTube atau pilih file audio/video. Tambahkan TXT/CSV di **Tracklist dan pengaturan deteksi** bila tersedia.
+2. **Otomatis** memakai tracklist atau chapter jika tersedia. **Deteksi audio** mencari batas dari suara. **Hybrid** memerlukan daftar awal dan memberi usulan tanpa menggeser batas. Aktifkan AcoustID bila ingin mengirim fingerprint dan durasi ke layanan tersebut. Klik **Analisis audio**.
+3. Klik dua kali sel untuk mengubah waktu, judul atau artis. Pilih baris atau isi nomor lagu. Waktu menggunakan format MM:SS atau HH:MM:SS.mmm dari awal kompilasi. **Tambah** menyisipkan batas baru. **Pisah** mengharuskan titik berada di dalam lagu terpilih. **Gabung** menyatukan lagu terpilih dengan lagu berikutnya. **Hapus** menghapus baris. Menghapus baris pertama juga mengeluarkan bagian awal dari ekspor.
+4. **Dengarkan** menyiapkan klip untuk diputar. **Terima** dan **Tolak** berlaku pada usulan waktu lagu terpilih. Tombol editor dan ekspor menyimpan isi tabel yang valid ke metadata.json. Gunakan **Simpan** untuk menyimpan tanpa tindakan tambahan.
+5. Pilih format, fade dan padding lalu klik **Ekspor semua lagu ke ZIP**. Hasil tetap ada di folder output meski tab ditutup. Audio sumber disimpan sementara selama sesi. Memuat ulang halaman memulai sesi baru. Belum ada pemulihan sesi otomatis.
 
 ## Fitur yang sudah ada
 - Membaca metadata YouTube (chapter atau timestamp di deskripsi), tanpa mengunduh media.
@@ -117,8 +132,8 @@ Tes deteksi memakai audio sintetis, jadi hasilnya lebih baik daripada pada musik
 - [x] Phase 3: identifikasi lagu (Chromaprint, AcoustID)
 - [x] Phase 4: hybrid engine dan koreksi manual
 - [x] Phase 5: ekspor MP3/WAV/FLAC, metadata, ZIP
-- [ ] Phase 6: antarmuka Gradio
-- [ ] Phase 7: optimasi
+- [x] Phase 6: antarmuka Gradio
+- [x] Phase 7: optimasi, cache skor, pemulihan sesi dan uji performa
 
 ## Catatan penggunaan
 Proses hanya konten yang Anda miliki atau diizinkan. Jangan commit file `.env`.
@@ -195,3 +210,23 @@ Opsi URL mengunduh ulang audio sementara. Ekspor membaca audio sumber, bukan WAV
 - --padding menambahkan audio sumber di kedua sisi setiap track sehingga bisa menyertakan bagian lagu tetangga. --fade memberi fade-in dan fade-out setelah padding. Keduanya dalam detik dan default 0. Biarkan 0 jika sumber sudah memiliki fade yang diinginkan.
 - Setiap ekspor membuat folder export-* baru di samping metadata masukan. Folder berisi audio bertag, tracklist.txt dengan timestamp kompilasi, metadata.json dengan batas ekspor dan tracks.zip berisi semuanya. Sediakan ruang untuk file dan arsip.
 - Pada enam uji sintetis dengan lima lagu yang sama, fade-out akhir 3, 8 dan 15 detik dengan jeda 0 atau 2 detik menghasilkan 24 deteksi dari 24 transisi. Selisih maksimum 0,5 detik. Deteksi mencari awal lagu berikutnya dan tidak bisa menentukan apakah lagu sebelumnya dipotong oleh pembuat kompilasi.
+
+## Phase 7 — Pemulihan dan performa
+
+### Melanjutkan sesi Gradio
+
+1. Klik **Simpan** setelah mengedit. Catat lokasi metadata.json pada notifikasi. File berada dalam output, di subfolder ui-* milik sesi tersebut.
+2. Setelah membuka ulang aplikasi, pilih file sumber yang sama atau gunakan URL YouTube untuk video yang sama. Buka **Pulihkan sesi, tracklist & deteksi**, lalu unggah metadata.json.
+3. Klik **Pulihkan sesi**. Aplikasi membuka salinan di folder baru. Judul, artis, batas dan keputusan koreksi dipertahankan. Jika diperlukan, klip pratinjau dibuat kembali dari sumber ketika **Dengarkan** diklik.
+
+Pemulihan menggunakan metadata Gradio Phase 7 dengan source_id. Sumber lokal diperiksa berdasarkan isi file. Untuk YouTube, aplikasi mengunduh ulang audio dan memeriksa ID video serta durasi dengan toleransi 0,5 detik. Perubahan isi video dengan ID dan durasi yang sama bisa luput. Metadata lama tanpa identitas sumber, perubahan sel yang belum disimpan, pilihan format ekspor dan pekerjaan yang terputus di tengah proses tidak dipulihkan.
+
+### Cache dan pengukuran
+
+- Deteksi membaca blok 60 detik dan melepaskan matriks spektrum setelah penghitungan chroma. Ringkasan fitur tetap bertambah mengikuti durasi. FFmpeg masih membutuhkan ruang disk untuk WAV mono sementara, sekitar 159 MB per jam.
+- Folder database/scores menyimpan skor batas dengan batas total 32 MiB. Perhitungan ulang memakai isi WAV, versi algoritma dan ukuran jendela sebagai kunci. Mengubah ambang atau durasi minimum tidak memerlukan ekstraksi fitur ulang. Cache rusak dihitung ulang. File audio asli tidak disimpan di cache skor. Cache AcoustID terpisah.
+- Jalankan pengukuran dengan WAV mono 22050 Hz. Setiap putaran menggunakan proses Python baru dan cache pengujian sementara. Waktu hanya mencakup find_boundaries. Puncak RAM mencakup proses Python detektor dan impor modul. Pengukuran tidak mencakup Gradio, unduhan, konversi FFmpeg, identifikasi atau ekspor.
+
+    python benchmark.py "audio-mono.wav"
+
+Pada Windows dengan Python 3.14.2, satu thread OpenBLAS dan WAV sintetis satu jam (empat segmen 90 detik diulang sepuluh kali), pengujian ulang mencatat 5,26 detik dan 182,5 MiB saat cache kosong, lalu 0,13 detik dan 96,5 MiB dengan cache. Kedua hasil memuat 39 batas dan skor identik. Hasil pada perangkat dan audio lain dapat berbeda.
