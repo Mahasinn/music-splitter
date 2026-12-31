@@ -7,6 +7,8 @@ class Track:
     artist: str = "Unknown"
     end: float | None = None
     confidence: float | None = None
+    identification: dict | None = None
+    correction: dict | None = None
 
 @dataclass
 class Analysis:
