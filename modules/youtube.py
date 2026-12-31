@@ -1,3 +1,4 @@
+from pathlib import Path
 from urllib.parse import urlparse
 
 HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
@@ -28,3 +29,17 @@ def fetch_info(url):
     if not info or info.get("_type") == "playlist":
         raise YouTubeError("Metadata video tidak ditemukan.")
     return info
+
+def download_audio(url, folder):
+    """Unduh stream audio saja. Hanya untuk konten yang boleh Anda unduh."""
+    url = validate_url(url)
+    import yt_dlp
+    folder.mkdir(parents=True, exist_ok=True)
+    options = {"quiet": True, "noplaylist": True, "format": "bestaudio/best",
+               "outtmpl": str(folder / "%(id)s.%(ext)s"), "socket_timeout": 20}
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(url, download=True)
+            return Path(ydl.prepare_filename(info))
+    except yt_dlp.utils.DownloadError as error:
+        raise YouTubeError(f"Audio gagal diunduh: {error}") from error

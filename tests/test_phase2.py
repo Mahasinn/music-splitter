@@ -24,3 +24,18 @@ def test_no_false_boundary(tmp_path, gains):
 def test_metrics():
     m = evaluate([10, 50, 90], [11, 50], tolerance=3)
     assert m["recall"] == 1 and round(m["precision"], 2) == 0.67 and m["mean_error"] == 0.5
+
+def test_url_detect(tmp_path, monkeypatch, capsys):
+    import app, config
+    from modules import youtube
+    source = tmp_path / "unduhan.wav"
+    mix(source, [song(1, 80), song(2, 80)], gap=2)
+    monkeypatch.setattr(config, "TEMP_DIR", tmp_path / "temp")
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "out")
+    monkeypatch.setattr(youtube, "fetch_info", lambda url: {
+        "title": "v", "duration": 162, "description": "0:00 A\n1:22 B"})
+    monkeypatch.setattr(youtube, "download_audio", lambda url, folder: source)
+    monkeypatch.setattr("sys.argv", ["app.py", "--url", "https://youtu.be/x", "--detect"])
+    monkeypatch.setattr("sys.stdout.reconfigure", lambda **kw: None, raising=False)
+    app.main()
+    assert "Evaluasi" in capsys.readouterr().out and not source.exists()
