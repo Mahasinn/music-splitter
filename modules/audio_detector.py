@@ -66,7 +66,33 @@ def _boundary_scores(wav, win):
     return score
 
 
-def find_boundaries(wav, min_track=60, threshold=0.4, window=12):
+def _prefer_gaps(wav, marks):
+    """Gunakan jeda berulang sebagai bukti tambahan, tanpa menebak jumlah lagu."""
+    strong = [t for t, score in marks if score >= 0.65 and t >= 1]
+    if len(strong) < 2:
+        return marks
+    gaps = []
+    with sf.SoundFile(wav) as audio:
+        sr = audio.samplerate
+        duration = len(audio) / sr
+        for t in strong:
+            audio.seek(round(t * sr) - sr)
+            before = audio.read(sr, dtype="float32")
+            after = audio.read(sr, dtype="float32")
+            # Satu detik hening (< -50 dBFS), diikuti musik (> -40 dBFS).
+            if after.size and np.mean(before ** 2) < 1e-5 and np.mean(after ** 2) > 1e-4:
+                gaps.append(t)
+    if len(gaps) < 2:
+        return marks
+    edges = np.array([0, *gaps, duration])
+    lengths = np.diff(edges)
+    typical = np.median(lengths)
+    # Pertahankan perubahan kuat atau bagian panjang yang mungkin berisi crossfade.
+    return [(t, score) for t, score in marks
+            if score >= 0.65 or lengths[np.searchsorted(edges, t) - 1] > 1.75 * typical]
+
+
+def find_boundaries(wav, min_track=60, threshold=0.4, window=12, prefer_gaps=True):
     """Mengembalikan [(detik, confidence 0..1)]. Confidence bersifat heuristik."""
     win, gap = int(window / STEP), int(min_track / STEP)
     if win < 1 or gap < 1:
@@ -74,8 +100,9 @@ def find_boundaries(wav, min_track=60, threshold=0.4, window=12):
     score = cached_scores(wav, win, lambda: _boundary_scores(wav, win))
     peaks, props = find_peaks(score, height=threshold, distance=gap)
     edge = gap // 2
-    return [(float(p * STEP), round(float(h), 2))
-            for p, h in zip(peaks, props["peak_heights"]) if edge <= p <= len(score) - edge]
+    marks = [(float(p * STEP), round(float(h), 2))
+             for p, h in zip(peaks, props["peak_heights"]) if edge <= p <= len(score) - edge]
+    return _prefer_gaps(wav, marks) if prefer_gaps else marks
 
 def detect_tracks(wav, duration, **options):
     marks = [(0.0, None)] + find_boundaries(wav, **options)

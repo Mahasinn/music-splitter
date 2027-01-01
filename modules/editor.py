@@ -109,11 +109,12 @@ def analyze(url, file, listing, mode, identify, threshold, minimum, progress):
                 from .audio_detector import detect_tracks, find_boundaries
                 progress(.45, desc="Mendeteksi perubahan suara")
                 if detect:
-                    result.tracks = detect_tracks(wav, result.duration, threshold=threshold, min_track=minimum)
+                    result.tracks = detect_tracks(wav, result.duration, threshold=threshold, min_track=minimum,
+                                                  prefer_gaps=mode == "Otomatis")
                     result.method = "audio"
                     result.warnings = []
                 else:
-                    marks = find_boundaries(wav, threshold=threshold, min_track=minimum)
+                    marks = find_boundaries(wav, threshold=threshold, min_track=minimum, prefer_gaps=False)
                     hybrid.suggest(wav, result.tracks, marks, dest)
             if identify:
                 from .identify import identify as recognize
@@ -141,7 +142,36 @@ def validate(result):
             raise ValueError(f"Periksa urutan dan durasi pada baris {i+1}.")
 
 
-def edit(session, table, number, action, position=""):
+def candidates(track):
+    info = track.identification or {}
+    if not info.get("candidate"):
+        return []
+    return [info["candidate"], *info.get("alternatives", [])]
+
+
+def decide_identity(track, number, action, choice):
+    hits = candidates(track)
+    if not hits:
+        raise ValueError("Tidak ada kandidat AcoustID untuk lagu ini.")
+    info = track.identification
+    if action == "Terima judul":
+        options = {f"{number}:{i}": hit for i, hit in enumerate(hits)}
+        if choice not in options:
+            raise ValueError("Pilih judul dan artis untuk lagu ini terlebih dahulu.")
+        hit = options[choice]
+        if info["status"] not in ("accepted", "applied", "matched"):
+            info["before_choice"] = dict(title=track.title, artist=track.artist)
+        track.title, track.artist = hit["title"], hit["artist"]
+        info.update(status="accepted", selected=hits.index(hit))
+    else:
+        if info["status"] in ("accepted", "applied", "matched"):
+            previous = info.get("before_choice", info["original"])
+            track.title, track.artist = previous["title"], previous["artist"]
+        info.pop("selected", None)
+        info["status"] = "rejected"
+
+
+def edit(session, table, number, action, position="", choice=None):
     if not session:
         raise ValueError("Analisis sumber terlebih dahulu.")
     result = deepcopy(session.result)
@@ -156,6 +186,7 @@ def edit(session, table, number, action, position=""):
         names = (str(title or "").strip() or "Unknown", str(artist or "").strip() or "Unknown")
         if names != (t.title, t.artist) and t.identification:
             t.identification["status"] = "edited"
+            t.identification.pop("selected", None)
         t.title, t.artist = names
     validate(result)
     i = int(number or 0) - 1
@@ -174,6 +205,8 @@ def edit(session, table, number, action, position=""):
             raise ValueError("Tidak ada lagu berikutnya untuk digabung atau hanya tersisa satu lagu.")
         del tracks[i + int(action == "Gabung")]
         i = min(i, len(tracks)-1)
+    elif action in ("Terima judul", "Tolak judul"):
+        decide_identity(t, number, action, choice)
     elif action in ("Terima", "Tolak"):
         c = t.correction
         if not c or c["status"] == "aligned":

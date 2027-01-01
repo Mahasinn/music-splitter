@@ -98,3 +98,28 @@ body, gradio-app {background:#0c1015!important}
   #tools .form {flex-wrap:wrap!important}
   #source-panel .form {min-width:0!important}
 }
+
+/* Kontrol editor dan umpan balik proses */
+#source-panel {justify-content:flex-start!important;align-self:start;gap:18px!important}
+#source-panel > *, #tools > * {flex-grow:0!important}
+#source-panel .form, #tools .form {overflow:visible!important}
+#settings {min-width:0!important;overflow:visible!important}
+#settings > button {width:100%;padding:12px 14px!important;gap:12px;white-space:normal;text-align:left}
+#settings > button span {white-space:normal;line-height:1.45}
+#source-panel .block label span,#tools .block label span,#formats .block label span {line-height:1.5!important}
+#workspace .block label:has(input[type="checkbox"]) {padding:5px 0;gap:10px}
+#source-panel .info {line-height:1.55!important;margin-top:5px}
+#workspace .row {gap:10px}
+#tools {gap:16px!important}
+#tools .prose p {margin:2px 0 5px!important;line-height:1.55}
+#identity {padding:16px!important;border:1px solid #384957;border-radius:12px;background:#10171f;gap:14px!important;min-width:0!important}
+#identity label:has(input[type=radio]) {width:100%;padding:11px 12px!important;gap:10px;min-height:44px;align-items:center}
+#identity label span {white-space:normal;overflow-wrap:anywhere}
+#identity label:has(input:checked) {background:#183b33!important;box-shadow:inset 0 0 0 1px #4eb48b}
+#identity label:focus-within {outline:2px solid var(--mint)}
+.job-progress {min-height:54px!important;display:flex;align-items:center;border-radius:10px!important}
+.job-progress .prose {color:var(--quiet);font-size:14px;line-height:1.5}
+.job-progress:has([role=progressbar]) .prose {visibility:hidden}
+#workspace:has(.job-progress [role=progressbar]) #tools,
+#workspace:has(.job-progress [role=progressbar]) #start,
+#export-panel:has(.job-progress [role=progressbar]) #export {pointer-events:none;opacity:.55}

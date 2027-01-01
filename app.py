@@ -27,7 +27,7 @@ def analyze(a, result, detect, folder, out):
             from modules.audio_detector import find_boundaries
             if result.duration is None:
                 result.duration = result.tracks[-1].end = audio_extractor.probe(wav)
-            marks = find_boundaries(wav, min_track=a.min_track, threshold=a.threshold)
+            marks = find_boundaries(wav, min_track=a.min_track, threshold=a.threshold, prefer_gaps=False)
             hybrid.suggest(wav, result.tracks, marks, out.parent)
         elif detect:
             result.tracks = detect_tracks(wav, result.duration or audio_extractor.probe(wav),
@@ -53,7 +53,7 @@ def analyze(a, result, detect, folder, out):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    p = argparse.ArgumentParser(description="MusicSplitter - Phase 4")
+    p = argparse.ArgumentParser(description="MusicSplitter — Analisis audio dan tinjau batas lagu")
     p.add_argument("--hybrid", action="store_true", help="usulkan koreksi chapter atau tracklist")
     p.add_argument("--accept", nargs="+", type=int, default=[], metavar="N")
     p.add_argument("--reject", nargs="+", type=int, default=[], metavar="N")

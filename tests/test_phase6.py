@@ -57,8 +57,46 @@ def test_studio_controls(session):
     import ui
     ui.build()
     view = ui.view(session, 1)
-    assert len(view) == 9 and not view[4]["interactive"]
+    assert len(view) == 11 and not view[4]["interactive"]
+    assert "row_limits" not in view[1]
     session.result.tracks[1].correction = dict(original=10, suggested=12, status="pending", confidence=.42)
     detail, accept, reject = ui.refresh(session, 2)
     assert "12 dtk" in detail and accept["interactive"] and reject["interactive"]
     assert not ui.refresh(session, 1)[1]["interactive"]
+
+
+def test_candidate_review(session):
+    import ui
+    track = session.result.tracks[0]
+    track.identification = dict(
+        status="review", original=dict(title=track.title, artist=track.artist),
+        candidate=dict(title="First", artist="Band", score=.98),
+        alternatives=[dict(title="Second", artist="Other", score=.98)])
+    suggestions = ui.selection_view(session, 1)
+    assert suggestions[-1]["visible"] and suggestions[-2]["value"] is None
+    assert not suggestions[1]["visible"]
+    assert not ui.selection_view(session, 2)[-1]["visible"]
+    for bad in (None, "2:1", "1:7"):
+        with pytest.raises(ValueError):
+            editor.edit(session, editor.rows(session.result), 1, "Terima judul", choice=bad)
+    editor.edit(session, editor.rows(session.result), 1, "Terima judul", choice="1:1")
+    saved = json.loads(session.metadata.read_text(encoding="utf8"))["tracks"][0]
+    assert (saved["title"],saved["artist"],saved["start"],saved["end"]) == ("Second","Other",0,10)
+    assert ui.selection_view(session,1)[-2]["value"] == "1:1"
+    editor.edit(session, editor.rows(session.result), 1, "Tolak judul")
+    assert editor.rows(session.result)[0][1:] == [track.title,track.artist]
+    assert session.result.tracks[0].identification["status"] == "rejected"
+
+
+def test_title_preserves_manual_and_time(session):
+    t = session.result.tracks[1]
+    t.correction = dict(original=10, suggested=12, status="pending", confidence=.42)
+    t.identification = dict(original=dict(title="End",artist="Unknown"),status="review",
+                            candidate=dict(title="Track",artist="Artist",score=.85))
+    table = editor.rows(session.result)
+    table[1][1] = "Manual"
+    editor.edit(session,table,2,"Terima judul",choice="2:0")
+    editor.edit(session,editor.rows(session.result),2,"Terima")
+    editor.edit(session,editor.rows(session.result),2,"Tolak judul")
+    assert session.result.tracks[1].title == "Manual"
+    assert session.result.tracks[1].start == 12

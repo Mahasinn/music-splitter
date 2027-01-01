@@ -11,7 +11,7 @@ from modules.exporter import BITRATES, export
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    p = argparse.ArgumentParser(description="MusicSplitter - Ekspor Phase 5")
+    p = argparse.ArgumentParser(description="MusicSplitter — Ekspor lagu dari metadata.json")
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--file", type=Path)
     src.add_argument("--url")

@@ -46,6 +46,22 @@ def test_export(inputs, fmt, rate):
     assert json.loads((out/"metadata.json").read_text())["tracks"][1]["export"]["start"] == 2.25
 
 
+def test_progress_with_empty_gradio_iterator(inputs):
+    events = []
+
+    class Progress:
+        def __len__(self):
+            return 0
+
+        def __call__(self, fraction, desc):
+            events.append((fraction, desc))
+
+    export(*inputs, progress=Progress())
+    assert [desc for _, desc in events] == [
+        "Ekspor lagu 1 dari 2", "Ekspor lagu 2 dari 2", "Membuat arsip ZIP"]
+    assert 0 < events[0][0] < events[1][0] < events[2][0] < 1
+
+
 def test_invalid(inputs):
     assert safe_name("CON.txt") == "_CON.txt"
     with pytest.raises(ValueError):
