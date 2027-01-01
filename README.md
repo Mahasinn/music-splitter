@@ -11,7 +11,7 @@ Jalankan di PowerShell untuk instalasi pertama.
 ```powershell
 git clone https://github.com/Mahasinn/music-splitter.git
 cd music-splitter
-py -3.11 -m venv venv
+py -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
