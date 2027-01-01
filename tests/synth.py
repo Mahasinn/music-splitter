@@ -17,7 +17,7 @@ def song(seed, seconds, gain=0.3):
     return (gain * y / np.abs(y).max()).astype("float32")
 
 def mix(path, parts, gap=0.0, fade=0.0):
-    """Gabungkan lagu; kembalikan batas sebenarnya (detik)."""
+    """Combine tracks and return the true boundaries in seconds."""
     out, truth = parts[0], []
     for part in parts[1:]:
         if gap:

@@ -52,8 +52,8 @@ body, gradio-app {background:#0c1015!important}
 .waiting b {color:#d4e3eb;font-weight:600}
 #formats {align-items:end;gap:14px}
 #export:disabled {background:#293a40!important;opacity:1;color:#a6beb9!important}
-#op-Hapus {color:#ff9eab}
-#op-Simpan {color:var(--mint)}
+#op-Delete {color:#ff9eab}
+#op-Save {color:var(--mint)}
 #tools {gap:12px}
 #tools table {font-variant-numeric:tabular-nums}
 #tools textarea {line-height:1.5}
@@ -69,8 +69,8 @@ body, gradio-app {background:#0c1015!important}
 #dropzone [data-testid="upload-text"] {font-size:0;line-height:0;gap:0;display:flex;flex-direction:column;align-items:center}
 #dropzone [data-testid="upload-text"] > :not([data-testid="upload-icon"]) {display:none}
 #dropzone [data-testid="upload-icon"] {height:26px;width:26px;color:var(--mint);margin:0 auto 9px}
-#dropzone [data-testid="upload-text"]::after {content:"Pilih file atau seret ke sini";font:600 14px/20px "Segoe UI",sans-serif;color:#cef5e8}
-#dropzone button.upload-container::after {content:"Audio atau video";font:13px/20px "Segoe UI",sans-serif;color:var(--quiet)}
+#dropzone [data-testid="upload-text"]::after {content:"Choose a file or drop it here";font:600 14px/20px "Segoe UI",sans-serif;color:#cef5e8}
+#dropzone button.upload-container::after {content:"Audio or video";font:13px/20px "Segoe UI",sans-serif;color:var(--quiet)}
 #dropzone button.upload-container {display:flex;flex-direction:column;gap:2px;justify-content:center}
 #method label {min-height:44px}
 #method label:has(:checked) {box-shadow:inset 0 0 0 1px #4eb48b}
@@ -99,7 +99,7 @@ body, gradio-app {background:#0c1015!important}
   #source-panel .form {min-width:0!important}
 }
 
-/* Kontrol editor dan umpan balik proses */
+/* Editor controls and progress feedback */
 #source-panel {justify-content:flex-start!important;align-self:start;gap:18px!important}
 #source-panel > *, #tools > * {flex-grow:0!important}
 #source-panel .form, #tools .form {overflow:visible!important}

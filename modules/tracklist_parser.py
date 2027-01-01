@@ -13,10 +13,10 @@ AT_END = re.compile(PREFIX + r"(.*?)\s*[-–—|:@]?\s*" + STAMP + r"\s*$")
 def parse_time(text):
     text = text.strip()
     if not re.fullmatch(TIME, text):
-        raise ValueError(f"Timestamp tidak valid: {text!r}")
+        raise ValueError(f"Invalid timestamp: {text!r}")
     parts = [float(p) for p in text.split(":")]
     if len(parts) == 3 and parts[1] >= 60:
-        raise ValueError(f"Menit tidak valid: {text!r}")
+        raise ValueError(f"Invalid minutes: {text!r}")
     total = 0.0
     for part in parts:
         total = total * 60 + part
@@ -40,7 +40,7 @@ def _candidates(text):
                 except ValueError:
                     pass
                 break
-    # Satu daftar memakai satu gaya; yang dominan menang.
+    # Use the most common style in the list.
     return start if len(start) >= len(end) else end
 
 def _longest_increasing(items):
@@ -51,15 +51,15 @@ def _longest_increasing(items):
     return max(best, key=len, default=[])
 
 def build_tracks(rows, duration=None, order="title-artist"):
-    """rows: (detik, label, baris_asli). Mengembalikan (tracks, warnings)."""
+    """rows: (seconds, label, original_row). Return (tracks, warnings)."""
     warnings, valid = [], []
     for row in rows:
         if duration and row[0] >= duration:
-            warnings.append(f"Di luar durasi, dilewati: {row[2]}")
+            warnings.append(f"Skipped timestamp outside the duration: {row[2]}")
         else:
             valid.append(row)
     keep = set(_longest_increasing(valid))
-    warnings += [f"Duplikat/tidak berurutan, dilewati: {r[2]}" for i, r in enumerate(valid) if i not in keep]
+    warnings += [f"Skipped duplicate or out-of-order timestamp: {r[2]}" for i, r in enumerate(valid) if i not in keep]
     tracks = []
     for i in sorted(keep):
         seconds, label, _ = valid[i]
@@ -75,7 +75,7 @@ def parse_text(text, duration=None, order="title-artist"):
     return build_tracks(_candidates(text), duration, order)
 
 def load_file(path, duration=None, order="title-artist"):
-    """TXT: format bebas. CSV: kolom start,title,artist (header opsional)."""
+    """Accept free-form TXT or CSV with start,title,artist columns and an optional header."""
     path = Path(path)
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() != ".csv":
@@ -87,9 +87,9 @@ def load_file(path, duration=None, order="title-artist"):
         try:
             seconds = parse_time(cells[0])
         except ValueError as error:
-            warnings.append(f"Baris {number}: {error}")
+            warnings.append(f"Row {number}: {error}")
             continue
-        rows.append((seconds, "", f"baris {number}"))
+        rows.append((seconds, "", f"row {number}"))
         artists.setdefault(seconds, [c.strip() for c in cells[1:3]])
     tracks, more = build_tracks(rows, duration)
     for i, track in enumerate(tracks, 1):

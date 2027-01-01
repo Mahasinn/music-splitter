@@ -1,4 +1,4 @@
-﻿"""Ukur deteksi WAV mono dalam proses terpisah dengan cache terisolasi."""
+﻿"""Benchmark mono WAV detection in separate processes with an isolated cache."""
 import argparse
 import json
 import os
@@ -34,7 +34,7 @@ def measure(source, root):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("wav", type=Path, help="WAV mono 22050 Hz")
+    p.add_argument("wav", type=Path, help="22,050 Hz mono WAV")
     p.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     args = p.parse_args()
     if args.worker:
@@ -43,17 +43,17 @@ def main():
     import soundfile as sf
     info = sf.info(args.wav)
     if info.channels != 1 or info.samplerate != 22050:
-        p.error("Gunakan WAV mono 22050 Hz.")
-    print(f"Audio {info.duration:.2f} detik")
+        p.error("Use a 22,050 Hz mono WAV file.")
+    print(f"Audio {info.duration:.2f} s")
     with tempfile.TemporaryDirectory() as folder:
         runs = []
-        for name in ("Cache kosong", "Cache tersedia"):
+        for name in ("Cold cache", "Warm cache"):
             cmd = [sys.executable, __file__, str(args.wav), "--worker", folder]
             run = json.loads(subprocess.check_output(cmd, env=dict(os.environ, OPENBLAS_NUM_THREADS="1")))
             runs.append(run["marks"])
-            print(f"{name} | {len(run['marks'])} batas | {run['seconds']:.2f} dtk | {run['peak']:.1f} MiB")
+            print(f"{name} | {len(run['marks'])} boundaries | {run['seconds']:.2f} s | {run['peak']:.1f} MiB")
         if runs[0] != runs[1]:
-            sys.exit("Hasil deteksi berbeda.")
+            sys.exit("Detection results differ.")
 
 
 if __name__ == "__main__":

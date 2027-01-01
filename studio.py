@@ -1,4 +1,4 @@
-﻿"""Identitas visual dan ilustrasi lokal untuk editor MusicSplitter."""
+﻿"""Local branding and artwork for the MusicSplitter editor."""
 import math
 import gradio as gr
 
@@ -28,7 +28,7 @@ HEADER = """
   <rect width="40" height="40" rx="12" fill="#64edb4"/>
   <path d="M8 18v5m6-11v17m6-22v26m6-19v12m6-9v6" stroke="#09271e" stroke-width="3.2" stroke-linecap="round"/>
   </svg><h1>Music<span>Splitter</span></h1></div>
-  <div class="local"><i></i>Server lokal</div>
+  <div class="local"><i></i>Local server</div>
 </header>"""
 
 
@@ -70,6 +70,6 @@ def illustration():
         <circle r="6" fill="#121a23" stroke="#defcef" stroke-width="2"/>
       </g>
     </svg>
-    <h3>Belum ada lagu</h3>
-    <p>Masukkan URL atau pilih file, lalu klik <b>Analisis audio</b>.<br>Daftar lagu dan pratinjau akan muncul di sini.</p>
+    <h3>No tracks yet</h3>
+    <p>Enter a URL or choose a file, then click <b>Analyze audio</b>.<br>Your tracks and previews will appear here.</p>
     </div>"""

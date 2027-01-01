@@ -2,7 +2,7 @@ from .metadata import Analysis
 from .tracklist_parser import build_tracks, parse_text
 
 def extract(info, order="title-artist"):
-    """Prioritas: chapter metadata, lalu timestamp di deskripsi."""
+    """Prefer chapter metadata over timestamps in the description."""
     duration = info.get("duration")
     result = Analysis(info.get("title") or "video", duration)
     rows = []
@@ -19,5 +19,5 @@ def extract(info, order="title-artist"):
         if len(tracks) >= 2:
             result.method, result.tracks, result.warnings = method, tracks, warnings
             return result
-    result.warnings.append("Tidak ada tracklist (minimal 2 timestamp). Gunakan --tracklist atau tunggu Phase 2.")
+    result.warnings.append("No tracklist found. Provide at least two timestamps or use --detect.")
     return result

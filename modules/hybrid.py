@@ -1,4 +1,4 @@
-﻿"""Usulan batas berbasis audio dan peninjauan offline."""
+﻿"""Audio-based timing suggestions and offline review."""
 import json
 import math
 import tempfile
@@ -9,7 +9,7 @@ from .metadata import Analysis, Track
 
 
 def suggest(wav, tracks, marks, folder, radius=10):
-    """Satu batas audio hanya boleh dipakai oleh satu track."""
+    """Assign each detected boundary to at most one track."""
     folder.mkdir(parents=True, exist_ok=True)
     pairs = sorted((abs(t.start - pos), -score, i, pos)
                    for i, t in enumerate(tracks) if t.start > 0
@@ -43,39 +43,39 @@ def suggest(wav, tracks, marks, folder, radius=10):
 def review(path, accept, reject):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("method") != "hybrid":
-        raise ValueError("Pilih metadata.json dari --hybrid.")
+        raise ValueError("Select a metadata.json file generated with --hybrid.")
     try:
         data["tracks"] = [Track(**t) for t in data["tracks"]]
         result = Analysis(**data)
         if not result.tracks or not math.isfinite(result.duration):
-            raise ValueError("Durasi atau daftar track tidak valid.")
+            raise ValueError("Invalid duration or tracklist.")
         for track in result.tracks:
             if not math.isfinite(track.start):
-                raise ValueError("Waktu mulai tidak valid.")
+                raise ValueError("Invalid start time.")
             if track.correction is not None:
                 change = track.correction
                 if change["status"] not in {"pending", "aligned", "accepted", "rejected"}:
-                    raise ValueError("Status koreksi tidak valid.")
+                    raise ValueError("Invalid correction status.")
                 if not all(math.isfinite(change[k]) for k in ("original", "suggested", "confidence")):
-                    raise ValueError("Nilai koreksi tidak valid.")
+                    raise ValueError("Invalid correction value.")
     except (KeyError, TypeError) as error:
-        raise ValueError("Metadata hybrid tidak lengkap atau rusak.") from error
+        raise ValueError("Hybrid metadata is incomplete or damaged.") from error
     if set(accept) & set(reject):
-        raise ValueError("Track yang sama tidak bisa diterima dan ditolak sekaligus.")
+        raise ValueError("Cannot accept and reject the same track.")
     for number in set(accept + reject):
         if not 1 <= number <= len(result.tracks):
-            raise ValueError(f"Nomor track {number} di luar daftar.")
+            raise ValueError(f"Track number {number} is out of range.")
         track = result.tracks[number - 1]
         change = track.correction
         if not change or change["status"] == "aligned":
-            raise ValueError(f"Track {number} tidak memiliki usulan koreksi.")
+            raise ValueError(f"Track {number} has no timing suggestion.")
         approved = number in accept
         change["status"] = "accepted" if approved else "rejected"
         track.start = change["suggested" if approved else "original"]
     for i, track in enumerate(result.tracks):
         track.end = result.tracks[i+1].start if i+1 < len(result.tracks) else result.duration
         if not math.isfinite(track.start) or not 0 <= track.start < track.end:
-            raise ValueError("Koreksi membuat urutan waktu tidak valid.")
+            raise ValueError("The correction would put tracks out of order.")
     return result
 
 

@@ -4,7 +4,7 @@ from modules.audio_detector import find_boundaries
 from modules.evaluation import evaluate
 from tests.synth import mix, song
 
-@pytest.mark.parametrize("gap,fade", [(2, 0), (0, 0), (0, 6)], ids=["jeda", "tanpa_jeda", "crossfade"])
+@pytest.mark.parametrize("gap,fade", [(2, 0), (0, 0), (0, 6)], ids=["gap", "no_gap", "crossfade"])
 def test_boundaries(tmp_path, gap, fade):
     scores = []
     for base in (0, 10, 20):
@@ -15,7 +15,7 @@ def test_boundaries(tmp_path, gap, fade):
     print({k: round(float(v), 2) for k, v in mean.items()})
     assert mean["f1"] >= 0.7
 
-@pytest.mark.parametrize("gains", [(0.3, 0.3), (0.3, 0.05)], ids=["satu_lagu", "hanya_volume"])
+@pytest.mark.parametrize("gains", [(0.3, 0.3), (0.3, 0.05)], ids=["single_track", "volume_only"])
 def test_no_false_boundary(tmp_path, gains):
     wav = tmp_path / "a.wav"
     mix(wav, [song(1, 90, g) for g in gains])
@@ -28,7 +28,7 @@ def test_metrics():
 def test_url_detect(tmp_path, monkeypatch, capsys):
     import app, config
     from modules import youtube
-    source = tmp_path / "unduhan.wav"
+    source = tmp_path / "download.wav"
     mix(source, [song(1, 80), song(2, 80)], gap=2)
     monkeypatch.setattr(config, "TEMP_DIR", tmp_path / "temp")
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "out")
@@ -38,4 +38,4 @@ def test_url_detect(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["app.py", "--url", "https://youtu.be/x", "--detect"])
     monkeypatch.setattr("sys.stdout.reconfigure", lambda **kw: None, raising=False)
     app.main()
-    assert "Evaluasi" in capsys.readouterr().out and not source.exists()
+    assert "Evaluation" in capsys.readouterr().out and not source.exists()

@@ -20,20 +20,20 @@ def test_trailing_time():
     assert starts(parse_text("A - X 0:00\nB - Y 3:10")[0]) == [0, 190]
 
 def test_context_filtering():
-    text = "Live tiap hari jam 19:00 WIB\n00:00 A\n45:00 bagian favorit\n03:00 B\n06:00 C\n06:00 dobel\n99:00 luar"
+    text = "Live daily at 19:00 WIB\n00:00 A\n45:00 favorite part\n03:00 B\n06:00 C\n06:00 duplicate\n99:00 outside"
     tracks, warnings = parse_text(text, 600)
     assert starts(tracks) == [0, 180, 360] and len(warnings) == 3
 
 def test_no_timestamps_and_bad_time():
-    assert parse_text("Tanpa daftar lagu")[0] == []
+    assert parse_text("No tracklist")[0] == []
     with pytest.raises(ValueError):
         parse_time("1:75:00")
 
 def test_csv(tmp_path):
     f = tmp_path / "t.csv"
-    f.write_text('start,title,artist\n00:00,"Satu, Dua",X\n03:00,,\nabc,z,z\n', encoding="utf-8")
+    f.write_text('start,title,artist\n00:00,"One, Two",X\n03:00,,\nabc,z,z\n', encoding="utf-8")
     tracks, warnings = load_file(f, 400)
-    assert [(t.title, t.artist) for t in tracks] == [("Satu, Dua", "X"), ("Track 02", "Unknown")]
+    assert [(t.title, t.artist) for t in tracks] == [("One, Two", "X"), ("Track 02", "Unknown")]
     assert len(warnings) == 1
 
 def test_chapters_then_description():
@@ -48,12 +48,12 @@ def test_invalid_url():
     with pytest.raises(youtube.YouTubeError):
         youtube.validate_url("https://youtube.com.evil.test/watch?v=1")
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg tidak ada")
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg unavailable")
 def test_ffmpeg(tmp_path):
-    src = tmp_path / "nada uji.mp3"
+    src = tmp_path / "test tone.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=3", str(src)], check=True)
     assert abs(audio.probe(audio.extract_audio(src, tmp_path / "a.wav")) - 3) < 0.1
-    bad = tmp_path / "rusak.mp3"
-    bad.write_text("bukan audio")
+    bad = tmp_path / "broken.mp3"
+    bad.write_text("not audio")
     with pytest.raises(audio.AudioError):
         audio.probe(bad)

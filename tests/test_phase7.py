@@ -49,13 +49,13 @@ def test_recovery(tmp_path, monkeypatch):
     listing = tmp_path/"list.txt"
     listing.write_text("0:00 A\n0:10 B")
     def load(path):
-        return editor.analyze("",source,path,"Otomatis",False,.4,60,lambda *a,**kw:None)
+        return editor.analyze("",source,path,"Automatic",False,.4,60,lambda *a,**kw:None)
     first = load(listing)
     first.result.tracks[1].correction = dict(original=10,suggested=11,status="pending",
                                              confidence=.51,preview="../wrong.wav",preview_start=5)
     table = editor.rows(first.result)
     table[1][1:] = ["New","Artist"]
-    editor.edit(first,table,2,"Terima")
+    editor.edit(first,table,2,"Accept")
     original = first.metadata.read_bytes()
     editor.cleanup(first)
     second = load(first.metadata)
@@ -65,12 +65,12 @@ def test_recovery(tmp_path, monkeypatch):
     clip = Path(editor.preview(second,2))
     assert clip.is_file() and clip.parent == second.metadata.parent
     assert editor.preview(second,2) == str(clip)
-    editor.edit(second,editor.rows(second.result),2,"Tolak")
+    editor.edit(second,editor.rows(second.result),2,"Reject")
     assert second.result.tracks[0].end == 10
     assert first.metadata.read_bytes() == original
     editor.cleanup(second)
     mix(source,[song(2,10),song(3,10)])
-    with pytest.raises(ValueError,match="Sumber berbeda"):
+    with pytest.raises(ValueError,match="Source mismatch"):
         load(first.metadata)
     assert not list(config.TEMP_DIR.glob("ui-*"))
 

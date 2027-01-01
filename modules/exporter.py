@@ -1,4 +1,4 @@
-﻿"""Ekspor satu per satu dari audio sumber dengan batas metadata tersimpan."""
+﻿"""Export tracks individually using the boundaries in the saved metadata."""
 import json
 import math
 import re
@@ -45,20 +45,20 @@ def timestamp(seconds):
 
 def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress=None):
     if fmt not in ("mp3", "wav", "flac") or bitrate not in BITRATES:
-        raise ValueError("Format atau bitrate tidak didukung.")
+        raise ValueError("Unsupported format or bitrate.")
     if not all(math.isfinite(v) and v >= 0 for v in (fade, padding)):
-        raise ValueError("Fade dan padding harus berupa detik nonnegatif.")
+        raise ValueError("Fade and padding must be nonnegative values in seconds.")
     metadata = Path(metadata).resolve()
     data = json.loads(metadata.read_text(encoding="utf8"))
     tracks = data["tracks"]
     duration = probe(source)
     if not tracks or abs((data.get("duration") or duration) - duration) > 2:
-        raise ValueError("Daftar kosong atau durasi sumber berbeda dari metadata.")
+        raise ValueError("The tracklist is empty or the source duration differs from the metadata.")
     previous = 0
     for track in tracks:
         start, end = track["start"], track["end"]
         if not previous <= start < min(end, duration) or not end <= duration + 2:
-            raise ValueError("Batas track tidak valid atau tumpang tindih.")
+            raise ValueError("Invalid or overlapping track boundaries.")
         previous = end
     codec = {"mp3": ["-c:a", "libmp3lame", "-ar", "44100", "-b:a", f"{bitrate}k"],
              "wav": ["-c:a", "pcm_s16le"], "flac": ["-c:a", "flac"]}[fmt]
@@ -68,7 +68,7 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress
         lines = []
         for i, track in enumerate(tracks, 1):
             if progress is not None:
-                progress(.03 + .92 * (i-1) / len(tracks), desc=f"Ekspor lagu {i} dari {len(tracks)}")
+                progress(.03 + .92 * (i-1) / len(tracks), desc=f"Exporting track {i} of {len(tracks)}")
             start = max(0, track["start"] - padding)
             end = min(duration, track["end"] + padding)
             length = end - start
@@ -76,10 +76,10 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress
             label = safe_name(f"{artist} - {title}")
             limit = min(100, 240 - len(str(folder)) - 14)
             if limit < 1:
-                raise ValueError("Lokasi ekspor terlalu panjang untuk Windows.")
+                raise ValueError("The export path is too long for Windows.")
             label = label.encode("utf-16-le")[:limit*2].decode("utf-16-le", "ignore").rstrip(" .")
             path = folder / f"{i:02} - {label}.{fmt}"
-            print(f"Ekspor {i}/{len(tracks)}  {path.name}")
+            print(f"Export {i}/{len(tracks)}  {path.name}")
             filters = f"atrim=duration={length:.6f},asetpts=PTS-STARTPTS"
             if fade:
                 f = min(fade, length / 2)
@@ -88,7 +88,7 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress
                   "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
                   "-af", filters, *codec, str(path)])
             if abs(probe(path) - length) > 0.15:
-                raise AudioError(f"Durasi hasil tidak sesuai pada track {i}.")
+                raise AudioError(f"Unexpected output duration for track {i}.")
             tag(path, title, artist, data["name"], i)
             track["export"] = dict(file=path.name, start=start, end=end)
             lines.append(f"{timestamp(track['start'])} {title} - {artist}")
@@ -98,7 +98,7 @@ def export(source, metadata, fmt="mp3", bitrate=192, fade=0, padding=0, progress
         (folder / "metadata.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
         files = sorted(folder.iterdir())
         if progress is not None:
-            progress(.95, desc="Membuat arsip ZIP")
+            progress(.95, desc="Creating ZIP archive")
         with zipfile.ZipFile(folder / "tracks.zip", "w") as archive:
             for file in files:
                 archive.write(file, file.name)

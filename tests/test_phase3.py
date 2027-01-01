@@ -27,7 +27,7 @@ def audio(tmp_path, monkeypatch):
 def test_real_fpcalc(audio):
     binary = shutil.which("fpcalc", path=str(Path(sys.executable).parent)) or shutil.which("fpcalc")
     if not binary:
-        pytest.skip("fpcalc belum terpasang")
+        pytest.skip("fpcalc is not installed")
     with wave.open(str(audio), "rb") as source:
         first = ident.fingerprint(source, 0, 20, binary)
         second = ident.fingerprint(source, 20, 20, binary)

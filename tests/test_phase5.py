@@ -58,7 +58,7 @@ def test_progress_with_empty_gradio_iterator(inputs):
 
     export(*inputs, progress=Progress())
     assert [desc for _, desc in events] == [
-        "Ekspor lagu 1 dari 2", "Ekspor lagu 2 dari 2", "Membuat arsip ZIP"]
+        "Exporting track 1 of 2", "Exporting track 2 of 2", "Creating ZIP archive"]
     assert 0 < events[0][0] < events[1][0] < events[2][0] < 1
 
 

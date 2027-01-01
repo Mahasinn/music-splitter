@@ -1,4 +1,4 @@
-"""Identifikasi segmen WAV mono tanpa mengubah batas lagu."""
+"""Identify mono WAV segments while preserving track boundaries."""
 import json
 import os
 import re
@@ -28,7 +28,7 @@ def fingerprint(source, start, duration, executable):
             dest.writeframes(source.readframes(round(min(duration, 120) * rate)))
         run = subprocess.run([executable, "-json", str(clip)], capture_output=True, timeout=45)
         if run.returncode:
-            raise ValueError("fpcalc gagal membaca segmen")
+            raise ValueError("fpcalc could not read the segment")
         return json.loads(run.stdout)["fingerprint"]
 
 
@@ -37,7 +37,7 @@ def normalize(text):
 
 
 def reconcile(track, candidates, manual=False):
-    """Pertahankan pasangan judul/artis dan pisahkan skor audio dari skor batas."""
+    """Keep title and artist pairs together and distinguish match scores from boundary scores."""
     original = dict(title=track.title, artist=track.artist)
     info = track.identification = dict(original=original, status="no_match")
     if not candidates:
@@ -80,7 +80,7 @@ def lookup(db, key, duration, fp):
     with urlopen("https://api.acoustid.org/v2/lookup", data=body, timeout=15) as response:
         data = json.load(response)
     if data.get("status") != "ok":
-        raise ValueError("AcoustID menolak permintaan")
+        raise ValueError("AcoustID rejected the request")
     results = data["results"]
     candidates = []
     for hit in results:
@@ -99,7 +99,7 @@ def identify(wav, result, references):
     binary = shutil.which("fpcalc", path=str(Path(sys.executable).parent)) or shutil.which("fpcalc")
     online = bool(key and binary)
     if not online:
-        result.warnings.append("AcoustID nonaktif. Periksa ACOUSTID_API_KEY dan fpcalc.")
+        result.warnings.append("AcoustID disabled. Check ACOUSTID_API_KEY and fpcalc.")
     folder = config.BASE_DIR / "database"
     folder.mkdir(exist_ok=True)
     db = sqlite3.connect(folder / "acoustid.sqlite")
@@ -121,17 +121,17 @@ def identify(wav, result, references):
                     fp = fingerprint(source, track.start, duration, binary)
                     match = lookup(db, key, round(duration), fp)
                 except (OSError, ValueError, KeyError, wave.Error, subprocess.TimeoutExpired) as error:
-                    result.warnings.append(f"Track {i}: identifikasi gagal ({type(error).__name__}).")
+                    result.warnings.append(f"Track {i}: identification failed ({type(error).__name__}).")
                     if isinstance(error, HTTPError):
                         online = False
                         reason = f"HTTP {error.code}"
                         if error.code == 400:
                             try:
                                 if json.loads(error.read(8192))["error"]["code"] == 4:
-                                    reason += ", ACOUSTID_API_KEY tidak valid. Gunakan application key di .env"
+                                    reason += ", invalid ACOUSTID_API_KEY. Set your application key in .env"
                             except (OSError, ValueError, KeyError, TypeError):
                                 pass
-                        result.warnings.append(f"AcoustID dihentikan ({reason}).")
+                        result.warnings.append(f"AcoustID stopped ({reason}).")
                     continue
                 reconcile(track, match, manual=result.method == "manual")
     finally:

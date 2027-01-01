@@ -9,29 +9,29 @@ class YouTubeError(Exception):
 def validate_url(url):
     parsed = urlparse(url.strip())
     if parsed.scheme not in ("http", "https") or parsed.hostname not in HOSTS:
-        raise YouTubeError("URL YouTube tidak valid.")
+        raise YouTubeError("Invalid YouTube URL.")
     return url.strip()
 
 def fetch_info(url):
-    """Hanya metadata; tidak mengunduh media."""
+    """Read metadata without downloading media."""
     url = validate_url(url)
     try:
         import yt_dlp
     except ImportError as error:
-        raise YouTubeError("yt-dlp belum terpasang: pip install -r requirements.txt") from error
+        raise YouTubeError("Install yt-dlp with pip install -r requirements.txt") from error
     options = {"quiet": True, "skip_download": True, "noplaylist": True,
                "ignore_no_formats_error": True, "socket_timeout": 20}
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
     except yt_dlp.utils.DownloadError as error:
-        raise YouTubeError(f"Video tidak dapat diakses (cek URL/koneksi): {error}") from error
+        raise YouTubeError(f"Cannot access video. Check the URL and connection: {error}") from error
     if not info or info.get("_type") == "playlist":
-        raise YouTubeError("Metadata video tidak ditemukan.")
+        raise YouTubeError("Video metadata not found.")
     return info
 
 def download_audio(url, folder):
-    """Unduh stream audio saja. Hanya untuk konten yang boleh Anda unduh."""
+    """Download only the audio stream for authorized content."""
     url = validate_url(url)
     import yt_dlp
     folder.mkdir(parents=True, exist_ok=True)
@@ -42,4 +42,4 @@ def download_audio(url, folder):
             info = ydl.extract_info(url, download=True)
             return Path(ydl.prepare_filename(info))
     except yt_dlp.utils.DownloadError as error:
-        raise YouTubeError(f"Audio gagal diunduh: {error}") from error
+        raise YouTubeError(f"Audio download failed: {error}") from error

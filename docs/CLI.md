@@ -1,61 +1,62 @@
-# Panduan CLI MusicSplitter
+# MusicSplitter CLI
 
-Ikuti [instalasi di README](../README.md), lalu jalankan perintah berikut dari folder proyek di PowerShell.
+Follow the [Windows setup guide](../README.md#windows-setup). Run these commands in PowerShell from the project folder.
 
-## Analisis dan ekspor
+## Analyze and export
 
 ```powershell
 $python = ".\venv\Scripts\python.exe"
 & $python app.py --file "mix.mp3"
-& $python export.py --file "mix.mp3" --metadata "output\mix\metadata.json" --format mp3 --bitrate 192
+$metadata = Read-Host "Path to metadata.json printed by the analysis"
+& $python export.py --file "mix.mp3" --metadata $metadata --format mp3 --bitrate 192
 ```
 
-Gunakan sumber yang sama saat ekspor. Pilihan format lain adalah `wav` dan `flac`. Opsi `--fade` dan `--padding` berlaku di kedua ujung lagu dalam detik. Keduanya bernilai nol secara default.
+Use the same source for export. You can also choose `wav` or `flac`. Both `--fade` and `--padding` apply to each end of a track in seconds and default to zero.
 
-Untuk YouTube, `--url` saja membaca chapter dan deskripsi. Tambahkan `--detect` untuk mengunduh audio sementara dan mendeteksi batas. Gunakan `--identify` jika [AcoustID sudah dikonfigurasi](../README.md).
+For YouTube, `--url` alone reads chapters and the description. Add `--detect` to download temporary audio for detection. Use `--identify` after [setting up AcoustID](../README.md#optional-track-identification).
 
 ```powershell
-$url = Read-Host "URL YouTube"
+$url = Read-Host "YouTube URL"
 & $python app.py --url $url --detect --identify
 ```
 
-Jika lagu terlalu sering terpotong, naikkan `--threshold` dari 0.4 atau `--min-track` dari 60 detik. Turunkan jika banyak transisi terlewat. Gunakan `--help` pada setiap skrip untuk melihat semua opsi.
+For too many cuts, raise `--threshold` above 0.4 or `--min-track` above 60 seconds. Lower them for missed transitions. Run each script with `--help` for all options.
 
-## Tracklist dan koreksi
+## Tracklists and corrections
 
-Waktu dihitung dari awal kompilasi. Contoh TXT dengan urutan judul lalu artis.
+Count timestamps from the start of the compilation. TXT uses title then artist by default.
 
 ```text
-00:00 Judul A - Artis A
-04:35 Judul B - Artis B
+00:00 Title A - Artist A
+04:35 Title B - Artist B
 ```
 
-Untuk TXT dengan nama artis di depan, gunakan `--order artist-title`. CSV memakai urutan kolom tetap.
+Use `--order artist-title` for artist-first TXT files. CSV uses a fixed column order.
 
 ```csv
 start,title,artist
-00:00,Judul A,Artis A
-04:35,Judul B,Artis B
+00:00,Title A,Artist A
+04:35,Title B,Artist B
 ```
 
-Gunakan `--tracklist` untuk menetapkan batas atau tambahkan `--hybrid` untuk meminta saran koreksi.
+Use `--tracklist` to set boundaries. Add `--hybrid` to request timing suggestions.
 
 ```powershell
-& $python app.py --file "mix.mp3" --tracklist "daftar.csv" --hybrid
-$hasil = Read-Host "Jalur metadata.json yang tercetak di terminal"
-& $python app.py --review $hasil
+& $python app.py --file "mix.mp3" --tracklist "tracks.csv" --hybrid
+$metadata = Read-Host "Path to metadata.json printed by the analysis"
+& $python app.py --review $metadata
 ```
 
-Dengarkan klip pratinjau di folder hasil. Jika lagu kedua memiliki usulan, terima dengan `--review $hasil --accept 2` atau kembalikan waktu awal dengan `--review $hasil --reject 2`. Keputusan disimpan di file yang sama. Gunakan `--metadata $hasil` saat ekspor.
+Listen to the previews in the output folder. For a suggestion on track 2, use `--review $metadata --accept 2` to apply it or `--review $metadata --reject 2` to restore the original time. Decisions update the same file. Pass `--metadata $metadata` when exporting.
 
-## Pengujian
+## Testing
 
 ```powershell
 & $python -m pytest -q
-& $python app.py --file "mix.mp3" --truth "daftar.csv"
+& $python app.py --file "mix.mp3" --truth "tracks.csv"
 & $python benchmark.py "audio-mono.wav"
 ```
 
-- `--truth` membandingkan batas terdeteksi dengan daftar acuan pada toleransi 3 dan 10 detik.
-- Benchmark membutuhkan WAV mono 22.050 Hz. Pengukuran mencakup waktu deteksi dan RAM puncak proses Python dengan cache kosong dan terisi.
-- Jika FFmpeg tidak ditemukan, isi `FFMPEG_DIR` di `.env` dengan folder yang berisi `ffmpeg.exe` dan `ffprobe.exe`.
+- `--truth` compares detected boundaries with a reference tracklist at 3- and 10-second tolerances.
+- The benchmark requires a 22,050 Hz mono WAV. It measures detection time and peak Python process memory with cold and warm caches.
+- If FFmpeg is missing, set `FFMPEG_DIR` in `.env` to the folder containing `ffmpeg.exe` and `ffprobe.exe`.

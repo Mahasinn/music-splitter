@@ -1,5 +1,5 @@
 def evaluate(predicted, truth, tolerance=3.0):
-    """Cocokkan batas satu-satu dalam toleransi (detik)."""
+    """Match boundaries one to one within the tolerance in seconds."""
     pairs = sorted((abs(p - t), i, j) for i, p in enumerate(predicted) for j, t in enumerate(truth))
     used_p, used_t, errors = set(), set(), []
     for error, i, j in pairs:

@@ -1,4 +1,4 @@
-﻿"""Cache skor deteksi lokal, tanpa salinan audio atau objek pickle."""
+﻿"""Cache detection scores locally without audio copies or pickle objects."""
 import hashlib
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ def digest(path):
 
 
 def cached_scores(wav, win, compute):
-    # Naikkan versi bila ekstraksi fitur atau rumus skor berubah.
+    # Increment the version when feature extraction or scoring changes.
     folder = config.BASE_DIR / "database" / "scores"
     path = folder / f"v1-{win}-{digest(wav)}.bin"
     try:
@@ -50,5 +50,5 @@ def cached_scores(wav, win, compute):
             if size > MAX_BYTES:
                 item.unlink(missing_ok=True)
     except OSError:
-        pass  # Direktori hanya-baca atau disk penuh tidak membatalkan deteksi.
+        pass  # Continue detection if the directory is read-only or the disk is full.
     return values

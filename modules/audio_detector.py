@@ -1,4 +1,4 @@
-"""Deteksi batas lagu. Audio dibaca per blok agar hemat RAM."""
+"""Detect track boundaries in blocks to limit memory use."""
 import librosa
 import numpy as np
 import soundfile as sf
@@ -6,12 +6,12 @@ from scipy.signal import find_peaks
 from .score_cache import cached_scores
 from .metadata import Track
 
-STEP = 0.5    # detik per frame ringkasan
-BLOCK = 120   # frame per blok (60 detik)
+STEP = 0.5    # seconds per summary frame
+BLOCK = 120   # frames per block (60 seconds)
 HOP = 512
 
 def features(wav):
-    """Per 0,5 detik: (MFCC+chroma, RMS dB, spectral flux)."""
+    """MFCCs, chroma, RMS in dB and spectral flux every 0.5 seconds."""
     timbre, level, flux = [], [], []
     with sf.SoundFile(wav) as f:
         sr, size = f.samplerate, int(f.samplerate * STEP)
@@ -36,7 +36,7 @@ def features(wav):
     return np.array(timbre), np.array(level), np.array(flux)
 
 def _silence_ends(level):
-    """Indeks frame tempat audio kembali terdengar setelah jeda."""
+    """Frame indices where audio resumes after a pause."""
     quiet = level < max(np.percentile(level, 75) - 35, -60)
     return [i for i in range(1, len(quiet)) if quiet[i - 1] and not quiet[i]]
 
@@ -59,15 +59,15 @@ def _boundary_scores(wav, win):
     score = 0.85 * change + 0.1 * jump
     for end in _silence_ends(level):
         if win <= end < len(score) - win:
-            # Jeda saja tidak cukup; harus disertai perubahan karakter.
+            # Require a change in sound after a pause.
             near = change[max(end - 6, 0):end + 7].max()
-            score[max(end - 12, 0):end + 13] *= 0.8  # batas digeser ke akhir jeda
+            score[max(end - 12, 0):end + 13] *= 0.8  # shift the boundary to the end of the pause
             score[end] = min(near + 0.25, 1)
     return score
 
 
 def _prefer_gaps(wav, marks):
-    """Gunakan jeda berulang sebagai bukti tambahan, tanpa menebak jumlah lagu."""
+    """Use recurring pauses as evidence without assuming a track count."""
     strong = [t for t, score in marks if score >= 0.65 and t >= 1]
     if len(strong) < 2:
         return marks
@@ -79,7 +79,7 @@ def _prefer_gaps(wav, marks):
             audio.seek(round(t * sr) - sr)
             before = audio.read(sr, dtype="float32")
             after = audio.read(sr, dtype="float32")
-            # Satu detik hening (< -50 dBFS), diikuti musik (> -40 dBFS).
+            # One second of silence (< -50 dBFS) followed by music (> -40 dBFS).
             if after.size and np.mean(before ** 2) < 1e-5 and np.mean(after ** 2) > 1e-4:
                 gaps.append(t)
     if len(gaps) < 2:
@@ -87,16 +87,16 @@ def _prefer_gaps(wav, marks):
     edges = np.array([0, *gaps, duration])
     lengths = np.diff(edges)
     typical = np.median(lengths)
-    # Pertahankan perubahan kuat atau bagian panjang yang mungkin berisi crossfade.
+    # Keep strong changes and long sections that may contain crossfades.
     return [(t, score) for t, score in marks
             if score >= 0.65 or lengths[np.searchsorted(edges, t) - 1] > 1.75 * typical]
 
 
 def find_boundaries(wav, min_track=60, threshold=0.4, window=12, prefer_gaps=True):
-    """Mengembalikan [(detik, confidence 0..1)]. Confidence bersifat heuristik."""
+    """Return (seconds, heuristic confidence from 0 to 1) pairs."""
     win, gap = int(window / STEP), int(min_track / STEP)
     if win < 1 or gap < 1:
-        raise ValueError("Durasi minimum dan jendela harus minimal 0,5 detik.")
+        raise ValueError("Minimum length and window size must each be at least 0.5 seconds.")
     score = cached_scores(wav, win, lambda: _boundary_scores(wav, win))
     peaks, props = find_peaks(score, height=threshold, distance=gap)
     edge = gap // 2
